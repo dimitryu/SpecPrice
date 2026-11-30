@@ -13,7 +13,7 @@ import { listDeletedProjects, purgeProject, restoreProject } from '../data/proje
 import { listDeletedSpecDocs, purgeSpecDoc, restoreSpecDoc } from '../data/specs.js';
 import { listTickets, setTicketStatus } from '../data/support.js';
 import { renderAdminPromptsSection } from './settings.js';
-import { _SUPPORT_ICON_SVG, _SUPPORT_ROW_BG, _SUPPORT_STATUSES, _SUPPORT_STATUS_COLOR, _SUPPORT_STATUS_LABEL, _SUPPORT_STATUS_TEXT, _supBindFileButtons, _supMarkRead, _supPostMessage, _supPrepareFiles, _supRefreshBadges, _supTurn, _supportNeedsAdmin, _supportStatusBadge, _supportThread, _supportUnreadDot } from './support.js';
+import { _SUPPORT_ICON_SVG, _SUPPORT_ROW_BG, _SUPPORT_STATUSES, _SUPPORT_STATUS_COLOR, _SUPPORT_STATUS_LABEL, _SUPPORT_STATUS_TEXT, _supBindFileButtons, _supDirAttr, _supDirFollow, _supMarkRead, _supPostMessage, _supPrepareFiles, _supRefreshBadges, _supRenderBadges, _supTurn, _supportNeedsAdmin, _supportStatusBadge, _supportThread, _supportUnreadDot } from './support.js';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // ADMIN (support tickets + system audit log) — admin-role only, gated the
@@ -409,7 +409,14 @@ export async function renderAdminTicketsSection(){
   // Reading the list is reading the news — but only for other people's tickets.
   // An admin's own request is answered by an admin, so clearing it here would
   // wipe the marker on the one ticket nobody else is going to pick up.
-  _supMarkRead(_admTicketsAll.filter(t=>_supportNeedsAdmin(t) && t.user!==S.currentUserEmail).map(t=>t._id), true);
+  // v1.83.10: only when the section is open — a folded section has not been
+  // read, so its "new" marker stays until it is unfolded.
+  const markSeen=()=>_supMarkRead(_admTicketsAll.filter(t=>_supportNeedsAdmin(t) && t.user!==S.currentUserEmail).map(t=>t._id), true);
+  const panel=document.getElementById('adm-tickets-body')?.closest('.settings-panel');
+  if(panel && panel.classList.contains('is-collapsed')){
+    _supRenderBadges();
+    panel.addEventListener('panel-toggle',e=>{ if(e.detail && e.detail.open) markSeen(); },{once:true});
+  } else markSeen();
 }
 export function _admTicketsFilterRows(){
   const tbody=document.getElementById('adm-tickets-tbody');
@@ -430,10 +437,10 @@ export function _admTicketsFilterRows(){
       <td style="white-space:nowrap;font-size:11px;color:var(--muted)">${fmtDateTime(t.createdAt)}</td>
       <td style="font-size:12px">${esc(t.user||'')}</td>
       <td style="font-size:12px;max-width:380px">
-        <div style="white-space:pre-wrap;word-break:break-word">${esc(t.message||'')}</div>
+        <div ${_supDirAttr(t.message||'')}><span style="white-space:pre-wrap;word-break:break-word">${esc(t.message||'')}</span></div>
         <div style="font-size:10px;color:var(--muted);margin-top:3px">
           ${turns.length} message${turns.length>1?'s':''}${files?` · ${files} attachment${files>1?'s':''}`:''}
-          ${turns.length>1?` · last: <strong>${last.role==='admin'?'admin':'user'}</strong> — ${esc(String(last.text||'').slice(0,80))}`:''}
+          ${turns.length>1?` · last: <strong>${last.role==='admin'?'admin':'user'}</strong> — <bdi>${esc(String(last.text||'').slice(0,80))}</bdi>`:''}
         </div>
       </td>
       <td><select class="form-input adm-ticket-status" data-id="${esc(t._id)}" style="padding:3px 6px;font-size:12px;font-weight:700;border:none;border-radius:5px;background:${_SUPPORT_STATUS_COLOR[_SUPPORT_STATUSES.includes(t.status)?t.status:'open']};color:${_SUPPORT_STATUS_TEXT[_SUPPORT_STATUSES.includes(t.status)?t.status:'open']}">
@@ -488,6 +495,7 @@ export function openAdminReplyModal(ticketId){
     </div>
   </div>`);
   _supBindFileButtons(document.getElementById('adm-reply-thread'));
+  _supDirFollow(document.getElementById('adm-reply-inp'));
   document.getElementById('btn-adm-reply-save').addEventListener('click',async()=>{
     const text=document.getElementById('adm-reply-inp').value.trim();
     const status=document.getElementById('adm-reply-status').value;

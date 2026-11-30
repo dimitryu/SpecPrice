@@ -149,9 +149,11 @@ export function _sdCellHTML(k,r,i){
     case 'total': {
       const hasManual = r.manual_total!=null && r.manual_total!=='';
       const noSourcePrice = !hasAnyPrice && !hasManual;
-      const ownedNote = _sdIsToolOwned(r)
-        ? `<div style="font-size:9px;color:var(--ok);font-weight:700;white-space:nowrap" title="This tool is marked in Stock in the Database — not charged in the final price">✓ in stock</div>`
-        : '';
+      // v1.83.10: a tool already in Stock has nothing to buy, so no price is
+      // shown for it — only that it is in stock.
+      if(_sdIsToolOwned(r))
+        return `<span class="sd-tool-owned" title="This tool is marked In Stock in the Database — nothing to buy, not in the price">✓ In stock — no need to buy</span>`;
+      const ownedNote = '';
       return `<input type="number" class="sd-manual-total" data-i="${i}" value="${r.total?+r.total.toFixed(2):''}"
              min="0" step="any" placeholder="0.00" title="${hasManual?'Manual price override — clear to go back to FC/Priority price':'No FC/Priority price — type one in manually'}"
              style="width:78px;padding:2px 5px;border:1px solid ${noSourcePrice?'#06b6d4':'var(--border)'};border-radius:4px;font-size:12px;font-weight:700;text-align:right;${noSourcePrice?'background:#ecfeff;color:#0e7490':''}">${ownedNote}${_sdIsToolOwned(r)?'':_sdToolSourceChip(r)}`;

@@ -152,6 +152,18 @@ const near=(a,b)=>Math.abs((+a||0)-(+b||0))<1e-6;
   ok('source: a manual price is reported as such', S2('LAB-1').kind==='manual');
   ok('source: only https links are trusted', vm.runInContext(`_sdSafeUrl('javascript:alert(1)')===''&&_sdSafeUrl('https://a.b/c')==='https://a.b/c'`, ctx));
 
+  // v1.83.10: a tool already in Stock — listed, no price, "in stock, no need to buy"
+  vm.runInContext(`allParts=[{part_number:'TL-1', own_stock:true}]`, ctx);
+  ctx.__f.blob=null;
+  await M.exportSalesDeskExcel();
+  { const wb2=new ExcelJS.Workbook(); await wb2.xlsx.load(ctx.__f.blob.parts[0]);
+    const ws2=wb2.getWorksheet('Quotation'); const cs=[]; ws2.eachRow(r=>r.eachCell(c=>cs.push(c)));
+    const r1=cs.filter(c=>c.col===3 && c.value==='TL-1').map(c=>c.row)[0];
+    ok('owned tool: no price, says in stock', ws2.getCell(r1,8).value==='In stock — not purchased');
+    ok('owned tool: description says no need to buy', /already in stock, no need to buy/.test(ws2.getCell(r1,4).value));
+    ok('owned tool: not in the separate tools list', !cs.some(c=>c.col===1 && typeof c.value==='string' && /^TOOLS TOTAL — D1/.test(c.value)));
+    ok('owned tool: its cell is never added or taken away (only inside a SUM range, where words count as 0)', !cs.some(c=>c.value && c.value.formula && new RegExp('(^|[^:A-Z$])H'+r1+'(?![:\\d])').test(c.value.formula)));
+  }
   console.log(`\n  ${pass} passed, ${fail} failed\n`);
   fails.forEach(f=>console.log('  ✗ '+f));
   if(fail) process.exit(1);

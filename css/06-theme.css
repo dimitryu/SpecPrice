@@ -353,3 +353,18 @@ h3.cp-head .cp-toggle { display:flex; width:100%; }
 .adm-limits-tbl .adm-lim-note { color:var(--muted); }
 .adm-limits-tbl tbody tr:hover { background:inherit !important; }
 .adm-limits-tbl td:first-child { white-space:nowrap; }
+
+/* Support news (v1.83.10) */
+.home-btn-news { display:block; margin-top:3px; font-size:11.5px; font-weight:700; color:var(--bad); }
+.home-btn .sup-badge { top:8px; right:8px; min-width:22px; height:22px; line-height:22px; font-size:12px; }
+.sup-inline-badge { display:inline-block; margin-inline-start:8px; padding:1px 8px; border-radius:10px;
+  background:var(--bad); color:#fff; font-size:11px; font-weight:700; line-height:18px; vertical-align:middle; }
+#btn-support-fab .sup-badge { min-width:22px; height:22px; line-height:22px; font-size:12px; }
+#btn-support-fab.has-news { animation:sup-ring 2s ease-out 3; }
+@keyframes sup-ring { 0% { box-shadow:0 0 0 0 rgba(180,40,30,.55), 0 6px 18px rgba(150,63,28,.35); }
+  100% { box-shadow:0 0 0 18px rgba(180,40,30,0), 0 6px 18px rgba(150,63,28,.35); } }
+@media (prefers-reduced-motion: reduce){ #btn-support-fab.has-news { animation:none; } }
+.sup-admin-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  margin:0 16px; padding:8px 11px; border-radius:7px; background:#FDECEA; color:#7A1A12; font-size:12px; font-weight:600; }
+/* A tool already in Stock: no price, just that (v1.83.10) */
+.sd-tool-owned { display:inline-block; font-size:11px; font-weight:700; color:var(--ok); white-space:nowrap; }

@@ -50,6 +50,10 @@ const INIT=`window.__DB['companies/c1/cut_strip_specs']=(()=>{const o=${specs}; 
     await L.mark(o.page,['#btn-new-role',{sel:'.role-name-inp',idx:1},{sel:'.role-ro-sel',idx:3},{sel:'.role-view-sel',idx:10},{sel:'.role-save',idx:1},{sel:'.role-del',idx:0}]);
     await o.page.evaluate(()=>{ const f=document.getElementById('btn-support-fab'); if(f) f.style.visibility='hidden'; });
     await L.shot(o.page,'45-settings-roles',Q); await o.b.close(); }
+  // v1.83.10: a new support request shows on the Support button, the Admin tile and the top bar
+  await L.go(page,'home'); await page.waitForTimeout(1200); await page.mouse.move(5,600);
+  await L.mark(page,[{sel:'#btn-adm-alert',pad:3},{sel:'.home-btn[data-view="admin"]',pad:4},{sel:'#btn-support-fab',pad:4}]);
+  await L.shot(page,'48c-admin-support-news');
   // Admin. Two items someone deleted (demo data), for the Recycle Bin.
   await page.evaluate(()=>{ const N=Date.now(), ts=m=>({toMillis:()=>m,toDate:()=>new Date(m),seconds:Math.floor(m/1000)});
     const c=window.__DB['companies/c1/cut_strip_specs']=window.__DB['companies/c1/cut_strip_specs']||{};

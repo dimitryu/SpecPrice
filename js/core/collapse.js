@@ -41,7 +41,13 @@ function _cpTitleOf(panel){
 }
 
 function _cpShow(panel, open){
+  const was=!panel.classList.contains('is-collapsed');
   panel.classList.toggle('is-collapsed', !open);
+  // Tells the section's own code it was opened or folded (Admin › Support
+  // Tickets marks its news as read only once it is actually open).
+  if(was!==open && panel.dataset.cp){
+    try{ panel.dispatchEvent(new CustomEvent('panel-toggle',{detail:{open}})); }catch(e){}
+  }
   const btn=panel.querySelector('.cp-toggle');
   if(btn){
     btn.setAttribute('aria-expanded', open?'true':'false');

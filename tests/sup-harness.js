@@ -147,7 +147,17 @@ const eq=(n,a,b)=>ok(n+`  (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`
   await M._supRefreshBadges();
   const chip=g.document.getElementById('btn-adm-alert');
   ok('the admin sees a chip in the top bar', chip && /1 support/.test(chip.textContent));
-  eq('...and no marker on their own Support button', g.document.getElementById('sup-fab-badge'), null);
+  const fb=g.document.getElementById('sup-fab-badge');
+  ok('v1.83.10: a new request also shows on the admin\'s Support button', fb && fb.textContent==='1' && /waiting for you/.test(g.document.getElementById('btn-support-fab').title));
+  // the Home tile carries the count and a line in words
+  g.document.getElementById('content').innerHTML='<button class="home-btn" data-view="admin"><span class="home-btn-text"><b>Admin</b></span></button>';
+  M._supRenderBadges();
+  ok('the Admin tile says how many are new', /1 new support request$/.test(g.document.querySelector('.home-btn-news')?.textContent||'') && g.document.querySelector('.home-btn .sup-badge')?.textContent==='1');
+  // Hebrew or mixed text reads right to left
+  eq('Hebrew reads right to left', M._supDir('שלום'), 'rtl');
+  eq('mixed Hebrew and English too', M._supDir('Check Price לא עובד'), 'rtl');
+  eq('English stays left to right', M._supDir('Check Price fails'), 'ltr');
+  ok('a message is drawn in its direction', /dir="rtl"/.test(M._supTurn({role:'user',text:'שלום',at:''})));
 
   // ── attachments are stored out of the way of the list ────────────────────
   await M._supUploadFiles(t1._id, [{name:'shot.png',type:'image/png',size:1234,data:'data:image/png;base64,AAAA'}]);

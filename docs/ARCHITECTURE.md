@@ -333,3 +333,10 @@ cd tests && node extract.js && node app-logic.test.js   # ועוד ה-harnesses
 - logText.js: title/labels/summary for `supplier_api_error` and labels for `distributor_api_test`.
 - Server part needs `firebase deploy --only functions`.
 - Tests: functions-harness (Mashery header/body cases, timeouts named), app-logic (message rewrite, log text). Guide: "מגבלות השימוש של כל ספק" and "כשספק מחזיר שגיאה" (tables + 47b, 49d).
+
+## v1.83.10 — Support news everywhere, Hebrew right to left, owned tools without a price
+- support.js: `_supDir(text)` = rtl when the text has any Hebrew letter (also mixed); `_supDirAttr` on every message (support window, ticket preview), `_supDirFollow(textarea)` switches the box while typing. admin.js uses the same on the tickets table and the reply box.
+- Badges: the Support button counts the user's own news + (admins) requests waiting for them, pulses 3 times (`.has-news`, reduced-motion safe). The Admin home tile adds a line "N new support requests". The Support Tickets heading carries "N new" even when folded. Admin's Support window shows a banner with "Open Admin › Support Tickets" (`_supGoToAdminTickets` unfolds the section). A toast announces a new reply / new request (`_supSeen`). Poll 60 s + on tab return (visibilitychange).
+- Reading: the admin's tickets are marked read only when the section is open; a folded section waits for the `panel-toggle` event that core/collapse.js now dispatches on open/fold.
+- Sales Desk: a tool In Stock (`_sdIsToolOwned`) shows "✓ In stock — no need to buy" instead of a Part Cost box. Excel: its cost cell reads "In stock — not purchased", description "[TOOL — already in stock, no need to buy]", and it is left out of the parts-minus-tools formula and the tools-to-buy list.
+- Tests: sup-harness (+6), xl-export-harness (+4). Guide: chapter 9 tip (RTL), Admin "how you know a new request arrived" + 48c, tools-in-stock text.

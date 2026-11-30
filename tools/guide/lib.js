@@ -96,6 +96,8 @@ window.__DB={
    t2:{user:'noa.mizrahi@demo-co.com',message:'Can we add a Russian version of the cut & strip sheet for the night shift?',status:'done',
        createdAt:${ts(6,11,0)},lastMsgAt:${ts(5,10,0)},lastMsgRole:'admin',userUnread:false,adminUnread:false,
        thread:[{role:'admin',by:'dana.cohen@demo-co.com',text:'Done — use the RU button at the top of the sheet.',at:'${new Date(NOW-5*86400000).toISOString()}'}]},
+   t4:{user:'noa.mizrahi@demo-co.com',message:'בשרטוט DEMO-310-02 הכפתור Check Price לא מצא מחיר ל-TF-2.5-BU. אפשר לבדוק?',status:'open',
+       createdAt:${ts(0,9,40)},lastMsgAt:${ts(0,9,40)},lastMsgRole:'user',userUnread:false,adminUnread:true,thread:[]},
    t3:{user:'avi.levi@demo-co.com',message:'Please add the new customer drawing format (two BOM tables on one sheet).',status:'open',
        createdAt:${ts(0,8,10)},lastMsgAt:${ts(0,8,10)},lastMsgRole:'user',userUnread:false,adminUnread:true,thread:[]}}
 };

@@ -4,7 +4,7 @@ import { fmtDate, toast } from '../../core/ui.js';
 import { APP_VER } from '../../core/version.js';
 import { _partDrawings } from '../../domain/bom.js';
 import { MM_PER_FOOT, MM_PER_METER, SD_NOMINAL_LABEL_PRICE, _sdBottlesText, _sdPackFor } from '../../domain/pricing.js';
-import { _sdComputeSummary, _sdDwgSet, _sdIsToolRow, sdItems } from './salesDesk.js';
+import { _sdComputeSummary, _sdDwgSet, _sdIsToolOwned, _sdIsToolRow, sdItems } from './salesDesk.js';
 import { _XL, _xlBoxed, loadExcelJS } from '../../io/excel.js';
 
 // ── Part Stock → Excel export (client-side via SheetJS) ───────────────────────
@@ -364,6 +364,9 @@ export async function exportSalesDeskExcel(){
 
       g.rows.forEach((r,i)=>{
         const isTool=_sdIsToolRow(r);
+        // v1.83.10: a tool already in Stock is listed, with no price — just
+        // that it is in stock and not bought.
+        const toolOwned=isTool && _sdIsToolOwned(r);
         // The drawing's own ITEM number, as on the desk (v1.83.6); empty for a
         // row that is not on the drawing. A plain number goes in as a number.
         const _it=String(r.item??'').trim();
@@ -375,7 +378,9 @@ export async function exportSalesDeskExcel(){
         let cost;
         const manual = r.manual_total!=null && r.manual_total!=='';
         const custSup = !!r.customer_supplied && !isTool;
-        if(custSup){
+        if(toolOwned){
+          cost='In stock — not purchased';
+        } else if(custSup){
           cost=F('0',0);   // the customer provides it: nothing to buy
         } else if(manual){
           const per=qty ? (parseFloat(r.manual_total)||0)/qty : 0;
@@ -393,6 +398,7 @@ export async function exportSalesDeskExcel(){
           c.border=_xlBoxed;
           if(ci===C_COST) c.numFmt='$#,##0.00';
           if(ci===C_QTY)  c.numFmt='#,##0.###';
+          if(ci===C_COST && toolOwned){ c.font={size:10, color:{argb:'FF166534'}, italic:true, bold:true}; }
           if(ci===C_COST && custSup) c.note='Customer-supplied material — not purchased, priced at $0.';
           else if(ci===C_COST && !isTool && r._costSource==='nominal') c.note='Nominal label price — $0.20 per piece.';
           c.alignment={vertical:'middle',
@@ -400,11 +406,14 @@ export async function exportSalesDeskExcel(){
                        wrapText: ci===3};
           if(isTool) fill(c,_XL.tool);
           else if(i%2===1) fill(c,_XL.bomBand);
+          if(ci===C_COST && toolOwned) c.alignment={vertical:'middle',horizontal:'center',wrapText:true};
         });
         if(isTool){
-          toolCells.push({cell:A(n,C_COST+1), r});
+          // An owned tool's cell holds words, not a price, so it stays out of
+          // the "parts minus tools" sum.
+          if(!toolOwned) toolCells.push({cell:A(n,C_COST+1), r});
           ws.getCell(row,1).border={..._xlBoxed,left:{style:'medium',color:{argb:_XL.toolEdge}}};
-          ws.getCell(row,4).value=`${r.description||''}   [TOOL — not from customer BOM]`;
+          ws.getCell(row,4).value=`${r.description||''}   [TOOL — ${toolOwned?'already in stock, no need to buy':'not from customer BOM'}]`;
         }
         if(custSup) ws.getCell(row,4).value=`${r.description||''}   [CUSTOMER SUPPLIED — not purchased]`;
         row++;

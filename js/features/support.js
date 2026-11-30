@@ -4,7 +4,7 @@ import { auth } from '../core/firebase.js';
 import { PROTECTED_ROLE, allowedViews } from '../core/roles.js';
 import { route } from '../core/router.js';
 import { companyId, currentUserRole } from '../core/session.js';
-import { esc, fmtDateTime, mkEl, showModal, toast } from '../core/ui.js';
+import { closeModal, esc, fmtDateTime, mkEl, showModal, toast } from '../core/ui.js';
 import { addTicketFile, appendTicketTurn, countUnreadForUser, createTicket, getTicketFile, listMyTickets, listUnreadForAdmin, markTicketsRead, setTicketFields } from '../data/support.js';
 
 // ── Support ticket (floating headset button, every screen) ──────────────────────────
@@ -59,6 +59,16 @@ export function _supportThread(t){
 // new", which is the honest answer: nobody can know today whether it was seen
 // back then, and lighting up every old ticket would train people to ignore the
 // marker on the first day.
+// v1.83.10: a message with any Hebrew letter reads right to left — also a
+// mixed Hebrew/English one, which "dir=auto" would set by its first letter.
+export function _supDir(text){ return /[\u0590-\u05FF]/.test(String(text||'')) ? 'rtl' : 'ltr'; }
+export function _supDirAttr(text){ const d=_supDir(text); return `dir="${d}" style="text-align:${d==='rtl'?'right':'left'};unicode-bidi:plaintext"`; }
+// A text box follows what is typed in it.
+export function _supDirFollow(el){
+  if(!el) return;
+  const set=()=>{ const d=_supDir(el.value); el.dir=d; el.style.textAlign=d==='rtl'?'right':'left'; };
+  el.addEventListener('input',set); set();
+}
 export function _supportNeedsUser(t){ return t && t.userUnread===true; }
 export function _supportNeedsAdmin(t){ return t && t.adminUnread===true; }
 export function _supportUnreadDot(on,title){
@@ -207,7 +217,10 @@ export async function _supPostMessage(ticketId, text, prepared, asAdmin, status)
 // answer to "does anything need me?" is visible from every screen without
 // opening anything.
 export let _supUserAlerts=0, _supAdminAlerts=0, _supPollTimer=null;
-export const _SUP_POLL_MS=90000;
+export const _SUP_POLL_MS=60000;
+// What the last refresh saw (null = not yet), so a NEW reply or request can be
+// announced once with a toast instead of only by a number changing quietly.
+export let _supSeen=null;
 export function _supCanAdminSupport(){ return currentUserRole===PROTECTED_ROLE || allowedViews().includes('admin'); }
 export async function _supRefreshBadges(){
   if(!companyId || !S.currentUserEmail) return;
@@ -222,17 +235,31 @@ export async function _supRefreshBadges(){
       _supAdminAlerts=pending.filter(t=>t.user!==S.currentUserEmail).length;
     }catch(e){ console.warn('support badge (admin)', e.message); }
   } else _supAdminAlerts=0;
+  const now={user:_supUserAlerts, admin:_supAdminAlerts};
+  if(_supSeen){
+    if(now.user>_supSeen.user) toast('Support: the administrator answered your request — click the Support button','success');
+    else if(now.admin>_supSeen.admin) toast(`Support: ${now.admin} request${now.admin>1?'s':''} from users waiting for you`,'warn');
+  }
+  _supSeen=now;
   _supRenderBadges();
 }
 export function _supRenderBadges(){
   const fab=document.getElementById('btn-support-fab');
   if(fab){
     let b=document.getElementById('sup-fab-badge');
-    if(_supUserAlerts>0){
+    // An administrator's button also counts the requests waiting for them, so
+    // a new ticket shows on the Support button as well as on the Admin tile.
+    const n=_supUserAlerts+_supAdminAlerts;
+    if(n>0){
       if(!b){ b=mkEl('span','sup-badge'); b.id='sup-fab-badge'; fab.appendChild(b); }
-      b.textContent=String(_supUserAlerts);
-      fab.title=`Support — ${_supUserAlerts} update${_supUserAlerts>1?'s':''} on your request${_supUserAlerts>1?'s':''}`;
+      b.textContent=String(n);
+      fab.classList.add('has-news');
+      const parts=[];
+      if(_supUserAlerts) parts.push(`${_supUserAlerts} update${_supUserAlerts>1?'s':''} on your request${_supUserAlerts>1?'s':''}`);
+      if(_supAdminAlerts) parts.push(`${_supAdminAlerts} request${_supAdminAlerts>1?'s':''} from users waiting for you`);
+      fab.title='Support — '+parts.join(' · ');
     }else{
+      fab.classList.remove('has-news');
       if(b) b.remove();
       fab.title='Support — send a request or report a problem';
     }
@@ -243,11 +270,7 @@ export function _supRenderBadges(){
     if(_supAdminAlerts>0){
       if(!chip){
         chip=mkEl('button','adm-alert'); chip.id='btn-adm-alert';
-        chip.addEventListener('click',()=>{
-          route('admin');
-          setTimeout(()=>document.getElementById('adm-tickets-body')
-            ?.scrollIntoView({behavior:'smooth',block:'center'}),400);
-        });
+        chip.addEventListener('click',_supGoToAdminTickets);
         info.insertBefore(chip, info.firstChild);
       }
       chip.textContent=`🛡️ ${_supAdminAlerts} support`;
@@ -257,16 +280,44 @@ export function _supRenderBadges(){
   const adminBtn=document.querySelector('.home-btn[data-view="admin"]');
   if(adminBtn){
     let hb=adminBtn.querySelector('.sup-badge');
+    let line=adminBtn.querySelector('.home-btn-news');
     if(_supAdminAlerts>0){
       if(!hb){ hb=mkEl('span','sup-badge'); adminBtn.appendChild(hb); }
       hb.textContent=String(_supAdminAlerts);
-    } else if(hb) hb.remove();
+      if(!line){ line=mkEl('span','home-btn-news'); adminBtn.querySelector('.home-btn-text')?.appendChild(line); }
+      line.textContent=`${_supAdminAlerts} new support request${_supAdminAlerts>1?'s':''}`;
+    } else { if(hb) hb.remove(); if(line) line.remove(); }
+  }
+  // The Support Tickets heading on the Admin screen — visible even when the
+  // section is folded.
+  const head=document.getElementById('adm-tickets-body')?.closest('.settings-panel')?.querySelector('.cp-toggle, h3');
+  if(head){
+    let ib=head.querySelector('.sup-inline-badge');
+    if(_supAdminAlerts>0){
+      if(!ib){ ib=mkEl('span','sup-inline-badge'); head.appendChild(ib); }
+      ib.textContent=`${_supAdminAlerts} new`;
+    } else if(ib) ib.remove();
   }
 }
+// Opens Admin › Support Tickets, unfolding the section if it is folded.
+export function _supGoToAdminTickets(){
+  route('admin');
+  setTimeout(()=>{
+    const panel=document.getElementById('adm-tickets-body')?.closest('.settings-panel');
+    if(panel && panel.classList.contains('is-collapsed')) panel.querySelector('.cp-toggle')?.click();
+    document.getElementById('adm-tickets-body')?.scrollIntoView({behavior:'smooth',block:'center'});
+  },400);
+}
 export function _supStartBadgePolling(){
+  _supSeen=null;
   _supRefreshBadges();
   if(_supPollTimer) clearInterval(_supPollTimer);
   _supPollTimer=setInterval(_supRefreshBadges,_SUP_POLL_MS);
+  // Coming back to the tab checks at once rather than at the next tick.
+  if(!_supStartBadgePolling._vis && typeof document!=='undefined'){
+    _supStartBadgePolling._vis=true;
+    document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') _supRefreshBadges(); });
+  }
 }
 // Clearing is per side and only ever done by the side that actually looked.
 export async function _supMarkRead(ticketIds, asAdmin){
@@ -285,6 +336,8 @@ export let _supOpenTicket=null;    // which ticket is expanded, so a reload keep
 export async function openSupportModal(){
   showModal(`<div class="modal" style="width:min(94vw,680px)">
     <div class="modal-head"><h3>${_SUPPORT_ICON_SVG} Support</h3><button class="close-modal" data-close-modal>✕</button></div>
+    ${_supAdminAlerts>0?`<div class="sup-admin-banner"><span>${_supAdminAlerts} request${_supAdminAlerts>1?'s':''} from users ${_supAdminAlerts>1?'are':'is'} waiting for you</span>
+      <button class="btn btn-sm" id="btn-sup-go-admin">Open Admin › Support Tickets</button></div>`:''}
     <div class="modal-body" id="support-modal-body" style="max-height:58vh">
       <div style="text-align:center;padding:30px"><div class="ring" style="margin:0 auto"></div></div>
     </div>
@@ -300,6 +353,8 @@ export async function openSupportModal(){
       <div style="font-size:10px;color:var(--muted)">Screenshots are resized automatically. Up to ${_SUP_MAX_FILES} files, ≈ 650 KB each.</div>
     </div>
   </div>`);
+  document.getElementById('btn-sup-go-admin')?.addEventListener('click',()=>{ closeModal(); _supGoToAdminTickets(); });
+  _supDirFollow(document.getElementById('support-new-msg'));
   const body=document.getElementById('support-modal-body');
   const loadMine=async()=>{
     try{
@@ -359,7 +414,7 @@ export function _supTurn(m, opts){
       <span style="font-weight:700;color:${admin?'var(--blue-dark)':'#475569'}">${esc(who)}${m.by&&m.by!==who?` · ${esc(m.by)}`:''}</span>
       <span>${esc(fmtDateTime(m.at))}</span>
     </div>
-    ${m.text?`<div style="font-size:13px;white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div>`:''}
+    ${m.text?`<div class="sup-text" ${_supDirAttr(m.text)}><span style="font-size:13px;white-space:pre-wrap;word-break:break-word">${esc(m.text)}</span></div>`:''}
     ${_supFileChips(m.files)}
   </div>`;
 }
@@ -373,7 +428,7 @@ export function _supTicketCard(t, expanded){
       style="display:flex;align-items:center;gap:8px;padding:9px 11px;cursor:pointer;background:${unread?'var(--info-bg)':'#fff'}">
       ${_supportUnreadDot(unread,'New activity on this request')}
       <span style="font-size:10px;color:var(--muted);white-space:nowrap">${esc(fmtDateTime(t.createdAt))}</span>
-      <span style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((last&&last.text)||t.message||'')}</span>
+      <span ${_supDirAttr((last&&last.text)||t.message||'').replace('style="','style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;')}>${esc((last&&last.text)||t.message||'')}</span>
       <span style="font-size:10px;color:var(--muted)">${turns.length} msg</span>
       ${_supportStatusBadge(t.status)}
       <span style="color:var(--muted);font-size:11px">${expanded?'▾':'▸'}</span>
@@ -401,6 +456,7 @@ export function _supBindTicketCards(root, tickets, reload){
     _supBindTicketCards(root, tickets, reload);
   }));
   _supBindFileButtons(root);
+  root.querySelectorAll('.sup-reply-inp').forEach(_supDirFollow);
   root.querySelectorAll('.sup-reply-send').forEach(btn=>btn.addEventListener('click',async()=>{
     const id=btn.dataset.id;
     const ta=root.querySelector(`.sup-reply-inp[data-id="${id}"]`);
