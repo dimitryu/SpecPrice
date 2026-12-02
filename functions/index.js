@@ -88,9 +88,14 @@ const UPSTREAM_HEADERS = {
  * write). Generous for real work: a 33-drawing quote is a few hundred AI
  * calls; a Check Price of 1000 parts is 1000 lookups.
  * Over a limit the answer is HTTP 429 with a plain message. */
+// v1.83.11: the daily totals were lowered (AI 2000 → 1000, price 30000 →
+// 3000). Every supplier key is shared by the whole company (Mouser allows
+// 1,000 calls a day for everyone), so one account should not be able to use
+// it all up thirty times over; 3000 still covers a Check Price of the whole
+// Database, and 1000 AI requests is several large quotes.
 const RATE_LIMITS = {
-  ai:    { perMinute: 60,  perDay: 2000 },
-  price: { perMinute: 600, perDay: 30000 },
+  ai:    { perMinute: 60,  perDay: 1000 },
+  price: { perMinute: 600, perDay: 3000 },
   proxy: { perMinute: 60,  perDay: 1000 },
 };
 const _burst = new Map();   // `${uid}|${kind}` → { minute, n }

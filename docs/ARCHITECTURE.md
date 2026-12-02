@@ -340,3 +340,9 @@ cd tests && node extract.js && node app-logic.test.js   # ועוד ה-harnesses
 - Reading: the admin's tickets are marked read only when the section is open; a folded section waits for the `panel-toggle` event that core/collapse.js now dispatches on open/fold.
 - Sales Desk: a tool In Stock (`_sdIsToolOwned`) shows "✓ In stock — no need to buy" instead of a Part Cost box. Excel: its cost cell reads "In stock — not purchased", description "[TOOL — already in stock, no need to buy]", and it is left out of the parts-minus-tools formula and the tools-to-buy list.
 - Tests: sup-harness (+6), xl-export-harness (+4). Guide: chapter 9 tip (RTL), Admin "how you know a new request arrived" + 48c, tools-in-stock text.
+
+## v1.83.11 — Security fixes from the review
+- functions/package-lock.json: `npm audit fix` (no major upgrades) — grpc-js 1.14.7, body-parser 1.20.9, node-forge 1.4.4, proxy-addr 2.0.8, websocket-driver 0.8.3, fast-xml-parser 5.12.1, qs 6.15.4. No high/critical advisories left; 10 moderate remain that need firebase-admin 14 (not supported by firebase-functions 6) — a later upgrade.
+- functions/index.js RATE_LIMITS: daily per-user totals lowered — AI 2000 → 1000, price 30000 → 3000 (per-minute unchanged). Guide text updated.
+- Tests: functions-harness +3 (1000th AI request passes, 1001st refused, 3000 price lookups refused).
+- Needs `firebase deploy --only functions` (the lockfile is installed fresh by the deploy build).

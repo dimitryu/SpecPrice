@@ -383,6 +383,17 @@ function call(fn, { method = 'POST', origin = 'https://dimitryu.github.io', toke
     const rAi = await call(fns.aiProxy, { token: 'tUser', body: { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] } });
     ok(rAi.status === 429 && /Daily limit/.test(rAi.json.error.message), 'rate: over the daily AI limit → 429 in Anthropic\'s error shape');
     delete store[`usage/u1_ai_${today}`];
+    // v1.83.11: lower daily totals — 1000 AI requests, 3000 price lookups
+    store[`usage/u1_ai_${today}`] = { count: 999 };
+    const rAiOk = await call(fns.aiProxy, { token: 'tUser', body: { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] } });
+    ok(rAiOk.status !== 429, 'rate: the 1000th AI request of the day still goes through');
+    const rAi2 = await call(fns.aiProxy, { token: 'tUser', body: { model: 'claude-sonnet-5', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] } });
+    ok(rAi2.status === 429 && /1000 AI requests/.test(rAi2.json.error.message), 'rate: the 1001st AI request of the day is refused');
+    delete store[`usage/u1_ai_${today}`];
+    store[`usage/u1_price_${today}`] = { count: 3000 };
+    const rP = await call(fns.priceLookup, { method: 'GET', token: 'tUser', query: { pn: 'X' } });
+    ok(rP.status === 429 && /3000 lookups/.test(rP.json.error), 'rate: past 3000 price lookups a day → 429');
+    delete store[`usage/u1_price_${today}`];
   }
 
   // ── a profile is required for the price and proxy functions, not only a sign-in ──
